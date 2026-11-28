@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zero-Day Attack Detection in Smart Grids: Digital Twin Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --paper:#F1F5F8; --panel:#FFFFFF; --panel2:#E8EEF3; --ink:#13273A; --muted:#566879; --rule:#D3DDE6;
+  --copper:#B5651D; --twin:#0B8AA3; --alarm:#CC2F37; --ok:#26805A; --amber:#B07A0C;
+  --font-ui:"Barlow","Segoe UI",Arial,sans-serif; --font-head:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --font-mono:"IBM Plex Mono",Consolas,"Courier New",monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --paper:#0E1822; --panel:#14212E; --panel2:#1A2B3A; --ink:#E4EDF4; --muted:#93A7B8; --rule:#27394B;
+    --copper:#E28B3E; --twin:#39C2DC; --alarm:#FF5C61; --ok:#4CC38A; --amber:#F0B43C;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#0E1822; --panel:#14212E; --panel2:#1A2B3A; --ink:#E4EDF4; --muted:#93A7B8; --rule:#27394B;
+  --copper:#E28B3E; --twin:#39C2DC; --alarm:#FF5C61; --ok:#4CC38A; --amber:#F0B43C;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:16px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+a{color:var(--twin)}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--twin);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.masthead{padding:26px 0 14px}
+.masthead h1{font-family:var(--font-head);font-weight:700;font-size:clamp(28px,4.2vw,46px);line-height:1.05;margin:0 0 8px;letter-spacing:.2px}
+.masthead p{margin:0;color:var(--muted);max-width:74ch}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;font-size:14px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--rule)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+.tabs a{display:block;padding:12px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--twin)}
+main{padding:18px 0 30px}
+.grid-top{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.grid-top{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px}
+.panel h2{font-family:var(--font-head);font-size:22px;font-weight:600;margin:0 0 6px}
+.panel h3{font-family:var(--font-head);font-size:18px;font-weight:600;margin:14px 0 6px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 10px}
+#scene{position:relative;height:360px;border-radius:8px;background:var(--panel2);overflow:hidden;touch-action:none}
+#scene canvas{display:block}
+#scene .tag{position:absolute;left:12px;font-size:13px;padding:3px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--rule)}
+#scene .tag.t1{top:10px;color:var(--twin)} #scene .tag.t2{bottom:10px;color:var(--copper)}
+#scene .fallback{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.status-line{margin-top:10px;font-size:15px;min-height:24px}
+.status-line b{font-weight:600}
+.attacks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.attacks button{text-align:left;padding:9px 10px;border-radius:8px;border:1px solid var(--rule);background:var(--panel2);color:var(--ink);line-height:1.25}
+.attacks button small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.attacks button:hover:not(:disabled){border-color:var(--alarm)}
+.attacks button:disabled{opacity:.45;cursor:not-allowed}
+.attacks button.zd{grid-column:1/-1;border-color:var(--alarm)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{padding:8px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);font-weight:600}
+.btn.primary{background:var(--twin);border-color:var(--twin);color:#fff}
+.toggle{display:flex;align-items:center;gap:8px;font-size:15px}
+.toggle input{width:18px;height:18px;accent-color:var(--twin)}
+.learn{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel2);font-size:14px}
+.learn .bar{height:6px;background:var(--rule);border-radius:3px;margin-top:6px;overflow:hidden}
+.learn .bar i{display:block;height:100%;width:0;background:var(--twin)}
+.detectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+@media (max-width:760px){.detectors{grid-template-columns:1fr}}
+.det{border-radius:10px;padding:12px 14px;background:var(--panel);border:2px solid var(--rule)}
+.det.on{border-color:var(--alarm)}
+.det .name{font-family:var(--font-head);font-size:19px;font-weight:600}
+.det .src{font-size:13px;color:var(--muted)}
+.det .state{font-weight:600;margin:6px 0 4px}
+.det.on .state{color:var(--alarm)} .det:not(.on) .state{color:var(--ok)}
+.det table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.det td{padding:2px 0} .det td:last-child{text-align:right;font-weight:600}
+.charts{display:grid;gap:12px;margin-top:16px}
+.chart{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 12px}
+.chart .ct{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px}
+.chart .ct b{font-weight:600}
+.chart canvas{width:100%;height:150px;display:block;margin-top:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+.scroll{overflow-x:auto}
+table.log{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+table.log th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--rule);padding:4px 6px;white-space:nowrap}
+table.log td{border-bottom:1px solid var(--rule);padding:4px 6px;white-space:nowrap}
+table.log td.m{font-family:var(--font-mono);font-size:12.5px}
+table.log tr.bad td{color:var(--alarm)}
+.events{font-size:14px;max-height:260px;overflow:auto;margin:0;padding:0;list-style:none}
+.events li{padding:5px 0;border-bottom:1px solid var(--rule)}
+.events time{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);margin-right:8px}
+.pill{display:inline-block;padding:0 6px;border-radius:5px;font-size:12px;font-weight:600;border:1px solid currentColor}
+.yes{color:var(--ok)} .no{color:var(--alarm)} .part{color:var(--amber)}
+.note{font-size:13.5px;color:var(--muted);margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px}
+.card h3{margin:0 0 4px;font-family:var(--font-head);font-size:19px;font-weight:600}
+.card .ref{font-size:13px;color:var(--muted);margin-bottom:8px}
+.metric{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0;border-bottom:1px dashed var(--rule)}
+.metric b{font-variant-numeric:tabular-nums}
+.bars{margin-top:8px}
+.bars .b{display:grid;grid-template-columns:96px 1fr 80px;gap:8px;align-items:center;font-size:13.5px;margin:4px 0}
+.bars .track{height:10px;background:var(--panel2);border-radius:5px;overflow:hidden}
+.bars .fill{height:100%;background:var(--twin)}
+.bars .fill.alt{background:var(--muted)}
+.eq{font-family:Cambria,"Times New Roman",serif;font-size:18px;background:var(--panel2);padding:10px 14px;border-radius:8px;margin:8px 0;overflow-x:auto}
+.method p, .method li{max-width:78ch}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:8px 0 8px 40px;border-bottom:1px solid var(--rule)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;background:var(--twin);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+footer{border-top:1px solid var(--rule);padding:16px 0 26px;color:var(--muted);font-size:14px}
+#fuzzCanvas{width:100%;height:300px;display:block}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="wrap masthead">
+  <h1>Zero-day attack detection in a smart grid digital twin</h1>
+  <p>Launch known and never-seen-before attacks on a simulated DC microgrid feeder and watch three detectors respond: a signature IDS, a digital-twin residual check and an unsupervised anomaly score trained on normal data only.</p>
+  <div class="legend">
+    <span style="--c:var(--copper)">Physical grid</span>
+    <span style="--c:var(--twin)">Digital twin</span>
+    <span style="--c:var(--alarm)">Attack or alarm</span>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Sections"><div class="wrap">
+  <a href="#live" data-view="live">Live detection</a>
+  <a href="#fuzzing" data-view="fuzzing">Protocol fuzzing</a>
+  <a href="#papers" data-view="papers">Findings from the papers</a>
+  <a href="#method" data-view="method">How it works</a>
+</div></nav>
+
+<main class="wrap">
+<!-- ================= LIVE ================= -->
+<section id="view-live" data-view-panel="live">
+  <div class="grid-top">
+    <div class="panel">
+      <h2>Physical grid and its digital twin</h2>
+      <p class="hint">Drag to rotate. The copper layer is the real feeder; the cyan wireframe above it is the twin, updated by the dashed data links.</p>
+      <div id="scene"><span class="tag t1">Digital twin layer</span><span class="tag t2">Physical layer</span></div>
+      <div class="status-line" id="statusLine">Starting simulation…</div>
+    </div>
+    <div class="panel">
+      <h2>Launch an attack</h2>
+      <p class="hint">Each attack runs for a fixed window. Watch which detector catches it and how fast.</p>
+      <div class="attacks" id="attackBtns">
+        <button data-atk="fdi_step">False data injection<small>+8 V bias on the bus voltage sensor</small></button>
+        <button data-atk="fdi_ramp">Stealthy ramp FDI<small>Bias grows 0.6 V/s to stay hidden</small></button>
+        <button data-atk="replay">GOOSE replay<small>Old breaker-trip frame re-sent</small></button>
+        <button data-atk="masq">GOOSE masquerade<small>Valid-looking trip, stNum+1, sqNum=0</small></button>
+        <button data-atk="flood">GOOSE flooding<small>2400 frames/s denial of service</small></button>
+        <button data-atk="fault">Real fault (not an attack)<small>Checks for false alarms</small></button>
+        <button data-atk="zeroday" class="zd">Unknown zero-day pattern<small>A never-seen oscillating sensor manipulation with heartbeat jitter; no rule exists for it</small></button>
+      </div>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="mitigate"> Twin-based mitigation</label>
+      </div>
+      <p class="hint" style="margin-top:4px">When on, the controller uses the twin’s estimate after a twin alarm, and breaker trips the twin cannot explain are held for verification (ideas from [1] and [6]).</p>
+      <div class="row">
+        <button class="btn" id="speedBtn">Speed 1×</button>
+        <button class="btn" id="pauseBtn">Pause</button>
+        <button class="btn" id="resetBtn">Reset</button>
+      </div>
+      <div class="learn" id="learnBox">
+        <span id="learnText">Learning normal behaviour: the unsupervised detector trains on normal data only.</span>
+        <div class="bar"><i id="learnBar"></i></div>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="skipLearn">Finish learning now</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="detectors">
+    <div class="det" id="det-sig"><div class="name">Signature IDS</div><div class="src">Rule-based, known attacks only (cf. [7])</div><div class="state">Normal</div>
+      <table><tr><td>True positive rate</td><td data-k="tpr">–</td></tr><tr><td>False positive rate</td><td data-k="fpr">–</td></tr><tr><td>F1 score</td><td data-k="f1">–</td></tr><tr><td>Attacks missed</td><td data-k="miss">–</td></tr></table></div>
+    <div class="det" id="det-res"><div class="name">Digital-twin residual</div><div class="src">|y − ŷ| against threshold τ (cf. [1], [6])</div><div class="state">Normal</div>
+      <table><tr><td>True positive rate</td><td data-k="tpr">–</td></tr><tr><td>False positive rate</td><td data-k="fpr">–</td></tr><tr><td>F1 score</td><td data-k="f1">–</td></tr><tr><td>Attacks missed</td><td data-k="miss">–</td></tr></table></div>
+    <div class="det" id="det-uns"><div class="name">Unsupervised score</div><div class="src">Distance from learned normal (cf. [2])</div><div class="state">Normal</div>
+      <table><tr><td>True positive rate</td><td data-k="tpr">–</td></tr><tr><td>False positive rate</td><td data-k="fpr">–</td></tr><tr><td>F1 score</td><td data-k="f1">–</td></tr><tr><td>Attacks missed</td><td data-k="miss">–</td></tr></table></div>
+  </div>
+
+  <div class="charts">
+    <div class="chart"><div class="ct"><span><b>Bus voltage</b>: true (copper), measured (ink), twin estimate (cyan dashed)</span><span id="vRead"></span></div><canvas id="c1"></canvas></div>
+    <div class="chart"><div class="ct"><span><b>Twin residual</b> |r| with threshold τ = 1.2 V</span><span id="rRead"></span></div><canvas id="c2"></canvas></div>
+    <div class="chart"><div class="ct"><span><b>Unsupervised anomaly score</b> with threshold 5.0</span><span id="sRead"></span></div><canvas id="c3"></canvas></div>
+  </div>
+
+  <div class="two">
+    <div class="panel">
+      <h2>Attack log and detection delay</h2>
+      <p class="hint">Delay = time of first alarm − attack start. A dash means the detector never fired.</p>
+      <div class="scroll"><table class="log"><thead><tr><th>Start</th><th>Attack</th><th>Signature</th><th>Twin</th><th>Unsup.</th></tr></thead><tbody id="atkLog"><tr><td colspan="5">No attacks yet.</td></tr></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>GOOSE frames seen by the breaker IED</h2>
+      <p class="hint">stNum rises on a new event and sqNum resets to 0; sqNum rises on each repeat.</p>
+      <div class="scroll"><table class="log"><thead><tr><th>t (s)</th><th>stNum</th><th>sqNum</th><th>Trip</th><th>Age</th><th>Note</th></tr></thead><tbody id="gooseLog"></tbody></table></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Event narration</h2>
+    <ul class="events" id="events"></ul>
+  </div>
+  <p class="note">This is an illustrative simulation we built from the concepts in the reviewed papers. Voltages, scores and rates in this tab come from a simplified model and are not results reported in [1]–[7].</p>
+</section>
+
+<!-- ================= FUZZING ================= -->
+<section id="view-fuzzing" data-view-panel="fuzzing" hidden>
+  <div class="panel">
+    <h2>Finding zero-days before the attacker: state-aware protocol fuzzing</h2>
+    <p class="hint">A toy four-state protocol (Initiate → Associate → Read/Write → Release) with 250 code branches and 6 planted bugs. 70 Read/Write branches can only be reached after a specific condition is set in Associate, which is the cross-state problem Charon [3] targets.</p>
+    <div class="row"><button class="btn primary" id="fuzzRun">Run 24 simulated hours</button><span id="fuzzStatus" class="hint" style="margin:0"></span></div>
+    <canvas id="fuzzCanvas" aria-label="Branch coverage over time for two fuzzers"></canvas>
+    <div class="scroll"><table class="log" style="margin-top:10px"><thead><tr><th>Fuzzer</th><th>Branches covered</th><th>Bugs found</th><th>Why</th></tr></thead><tbody id="fuzzTable">
+      <tr><td>Random byte mutation</td><td>–</td><td>–</td><td>Breaks packet structure, restarts the target each iteration</td></tr>
+      <tr><td>State-aware, cross-state</td><td>–</td><td>–</td><td>Structure-aware packets, carries prior-state conditions forward, no restarts</td></tr>
+    </tbody></table></div>
+    <h3>What the real paper reported [3]</h3>
+    <div class="bars" id="charonBars"></div>
+    <p class="note">The curves above come from our toy model and only illustrate the idea. The bars are Charon’s average branch-coverage gains over each baseline fuzzer across six ICS protocol implementations in 24 h, as reported in [3]. Charon also confirmed 21 previously unknown vulnerabilities, which the vendors patched.</p>
+  </div>
+</section>
+
+<!-- ================= PAPERS ================= -->
+<section id="view-papers" data-view-panel="papers" hidden>
+  <div class="cards">
+    <div class="card"><h3>Digital twin observer for DC microgrids</h3><div class="ref">Lu et al., IEEE Trans. Smart Grid, 2025 [1]</div>
+      <div class="metric"><span>Attack flag</span><b>estimate f̂ ≠ 0</b></div>
+      <div class="metric"><span>Attacks handled</span><b>sensor + actuator FDI</b></div>
+      <div class="metric"><span>Hardware loop rate</span><b>20 kHz</b></div>
+      <div class="metric"><span>Model mismatch tested</span><b>±10 % parameters</b></div></div>
+    <div class="card"><h3>Unsupervised ILAD + MFPCA</h3><div class="ref">Wu et al., IEEE Trans. Smart Grid, 2024 [2]</div>
+      <div class="metric"><span>Offline anomaly starts found</span><b>42 / 43</b></div>
+      <div class="metric"><span>Offline anomaly ends found</span><b>32 / 43</b></div>
+      <div class="metric"><span>Online starts / ends</span><b>6/6, 5/5</b></div>
+      <div class="metric"><span>Online diagnosis accuracy (sc. 1)</span><b>0.9524</b></div></div>
+    <div class="card"><h3>Charon cross-state fuzzing</h3><div class="ref">Zuo et al., IEEE Trans. CAD, 2022 [3]</div>
+      <div class="metric"><span>Previously unknown vulnerabilities</span><b>21</b></div>
+      <div class="metric"><span>Coverage gain vs Peach</span><b>+35.18 %</b></div>
+      <div class="metric"><span>Coverage gain vs AFL</span><b>+234.2 %</b></div>
+      <div class="metric"><span>Runs</span><b>24 h × 5 repeats</b></div></div>
+    <div class="card"><h3>ERENO IEC 61850 dataset generator</h3><div class="ref">Quincozes et al., IEEE TDSC, 2024 [4]</div>
+      <div class="metric"><span>Use cases</span><b>7 attacks + normal</b></div>
+      <div class="metric"><span>Features</span><b>69 (GOOSE + SV)</b></div>
+      <div class="metric"><span>F1 gain, masquerade, enriched features</span><b>up to 47.22 %</b></div>
+      <div class="metric"><span>Classifier</span><b>J48 (supervised)</b></div></div>
+    <div class="card"><h3>GenAI task-oriented dialogue AD</h3><div class="ref">Zaboli et al., IEEE Access, 2025 [5]</div>
+      <div class="metric"><span>Accuracy</span><b>97.5 %</b></div>
+      <div class="metric"><span>MCC</span><b>0.95</b></div>
+      <div class="metric"><span>False positives vs HITL</span><b>up to −20 %</b></div>
+      <div class="metric"><span>Stated concern</span><b>latency &gt; 4 ms</b></div></div>
+    <div class="card"><h3>IoT cloud digital twin</h3><div class="ref">Saad et al., IEEE Trans. Smart Grid, 2020 [6]</div>
+      <div class="metric"><span>Residual threshold TH</span><b>0.05</b></div>
+      <div class="metric"><span>Edge / shadow sampling</span><b>0.2 s / 2 s</b></div>
+      <div class="metric"><span>Platform</span><b>AWS IoT, Raspberry Pi</b></div>
+      <div class="metric"><span>Attacks mitigated</span><b>FDI, DoS, coordinated</b></div></div>
+    <div class="card"><h3>Integrated substation ADS</h3><div class="ref">Hong et al., IEEE Trans. Smart Grid, 2014 [7]</div>
+      <div class="metric"><span>Network ADS FPR / FNR</span><b>0.00013 / 0.00016</b></div>
+      <div class="metric"><span>Tshark rule baseline FPR / FNR</span><b>0.00142 / 0.0019</b></div>
+      <div class="metric"><span>Multi-substation similarity</span><b>0.18 s for 2000</b></div>
+      <div class="metric"><span>Unknown attacks</span><b class="no">not detected (authors)</b></div></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Can each approach catch an attack nobody has seen before?</h2>
+    <div class="scroll"><table class="log"><thead><tr><th>Approach</th><th>Papers</th><th>Unknown attack?</th><th>Reason</th></tr></thead><tbody>
+      <tr><td>Rule / signature IDS</td><td>[7]</td><td><span class="pill no">No</span></td><td>Authors state rules must be updated; undefined attacks are missed</td></tr>
+      <tr><td>Supervised classifier</td><td>[4]</td><td><span class="pill no">No</span></td><td>Learns only the 7 labelled classes</td></tr>
+      <tr><td>GenAI dialogue model</td><td>[5]</td><td><span class="pill part">Claimed</span></td><td>Claims zero-day ability but still needs periodic fine-tuning</td></tr>
+      <tr><td>Unsupervised leverage score</td><td>[2]</td><td><span class="pill yes">Detects</span></td><td>No labels needed; cannot form new diagnosis clusters online</td></tr>
+      <tr><td>Digital twin residual</td><td>[1], [6]</td><td><span class="pill yes">Detects</span></td><td>Any deviation from physics; blind to attacks with no physical effect</td></tr>
+      <tr><td>Protocol fuzzing</td><td>[3]</td><td><span class="pill yes">Prevents</span></td><td>Finds the vulnerability before an attacker does</td></tr>
+    </tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= METHOD ================= -->
+<section id="view-method" data-view-panel="method" class="method" hidden>
+  <div class="panel">
+    <h2>How the simulation works</h2>
+    <ol class="steps">
+      <li><b>Plant.</b> A DC bus held at 200 V by an integral controller, with random load steps and a feeder with a breaker driven by IEC 61850 GOOSE frames.</li>
+      <li><b>Digital twin.</b> A model of the same bus, driven by the same control input and the trusted load signal, slowly corrected toward measurements while no alarm is active.</li>
+      <li><b>Residual check.</b> The twin compares its estimate with the measurement and also checks whether the breaker state is physically explainable.</li>
+      <li><b>Unsupervised score.</b> Five window features are standardised against the first 20 s of normal operation; no attack example is ever shown to it.</li>
+      <li><b>Signature IDS.</b> Three hand-written GOOSE rules: stNum or sqNum regression with a stale timestamp (replay), more than 500 frames/s (flooding) and an stNum jump above 100.</li>
+    </ol>
+    <h3>Attack model (sensor and actuator FDI) [1]</h3>
+    <div class="eq">ẋ = Ax + Bu + B<sub>f</sub> f<sub>a</sub>,&nbsp;&nbsp;&nbsp; y = Cx + C<sub>f</sub> f<sub>s</sub></div>
+    <h3>Twin estimate and residual [1], [6]</h3>
+    <div class="eq">x̂̇ = Ax̂ + Bu + L(y − Cx̂),&nbsp;&nbsp;&nbsp; r(t) = y(t) − Cx̂(t),&nbsp;&nbsp;&nbsp; alarm if ‖r‖<sub>2</sub> &gt; τ</div>
+    <h3>Unsupervised anomaly score (standardised distance)</h3>
+    <div class="eq">s(t) = √( Σ<sub>i</sub> ((z<sub>i</sub>(t) − μ<sub>i</sub>) / σ<sub>i</sub>)² ),&nbsp;&nbsp; μ, σ learned from normal data only; alarm if s &gt; 5</div>
+    <h3>Leverage score used in [2]</h3>
+    <div class="eq">l<sub>qq</sub> = d<sub>(q)</sub><sup>T</sup> (D<sup>T</sup>D)<sup>−1</sup> d<sub>(q)</sub></div>
+    <h3>Metrics</h3>
+    <div class="eq">TPR = TP/(TP+FN),&nbsp; FPR = FP/(FP+TN),&nbsp; F1 = 2PR/(P+R),&nbsp; Delay = t<sub>alarm</sub> − t<sub>attack</sub></div>
+    <p class="note">Built by the seminar team as a teaching aid for EE36089. Numbers in the Live and Fuzzing tabs come from a simplified model; numbers in the Findings tab are quoted from the cited papers.</p>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">
+  Spandana Bhuneni (25EEM4S03) and Aishwarya Bura (25EEM4S04), M.Tech, Department of Electrical Engineering, NIT Warangal. EE36089 Seminar and Technical Writing, 29 November 2026.<br>
+  References: [1] Lu et al. 2025; [2] Wu et al. 2024; [3] Zuo et al. 2022; [4] Quincozes et al. 2024; [5] Zaboli et al. 2025; [6] Saad et al. 2020; [7] Hong et al. 2014.
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function hexToRgba(h,a){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+function gauss(){let u=0;while(u===0)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random());}
+
+/* ---------------- routing ---------------- */
+const VIEWS=['live','fuzzing','papers','method'];
+function route(){
+  let v=(location.hash||'#live').slice(1); if(!VIEWS.includes(v)) v='live';
+  $$('[data-view-panel]').forEach(p=>p.hidden=(p.dataset.viewPanel!==v));
+  $$('.tabs a').forEach(a=>{ if(a.dataset.view===v) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  if(v==='live') resizeCharts();
+  if(v==='fuzzing') drawFuzz(fuzzProgress);
+}
+window.addEventListener('hashchange',route);
+
+/* ---------------- simulation constants ---------------- */
+const DT=0.05, VREF=200, TAU=0.15, TAUM=0.165, KI=6, SIG=0.35, KC=0.25, ALPHA=0.2, TH_RES=1.2, TH_UNS=5.0, LEARN=20, WIN=20, VIEW=30;
+const NAMES={fdi_step:'False data injection',fdi_ramp:'Stealthy ramp FDI',replay:'GOOSE replay',masq:'GOOSE masquerade',flood:'GOOSE flooding',zeroday:'Zero-day pattern',fault:'Real fault'};
+const DUR={fdi_step:10,fdi_ramp:18,replay:8,masq:8,flood:8,zeroday:15,fault:6};
+let S, speed=1, paused=false;
+
+function newState(){
+  return {t:0,u:VREF,v:VREF,vh:VREF,vm:VREF,rf:0,d:0,dTarget:0,nextLoad:4,
+    brk:true,brkExpected:true,reopenAt:null,iF:50,ocUntil:-1,faultUntil:-1,tripNoOC:-99,
+    st:1,sq:0,lastHb:0,hbInterval:1.0,lastHbGap:1.0,frames:[],rateWin:[],
+    atk:null, atkList:[], hist:[], vmWin:[],
+    feat:{n:0,sum:[0,0,0,0,0],sq:[0,0,0,0,0],mu:null,sd:null},
+    det:{sig:{on:false,until:-1},res:{on:false},uns:{on:false}},
+    cnt:{sig:{tp:0,fp:0,fn:0,tn:0},res:{tp:0,fp:0,fn:0,tn:0},uns:{tp:0,fp:0,fn:0,tn:0}},
+    events:[], gooseRows:[], learned:false, score:0, lastReplayInject:-9};
+}
+
+function narrate(msg){S.events.unshift({t:S.t,msg}); if(S.events.length>60) S.events.pop(); renderEvents();}
+function logFrame(f,note,bad){S.gooseRows.unshift({t:S.t,st:f.st,sq:f.sq,trip:f.trip,age:f.age||0,note:note||'',bad:!!bad}); if(S.gooseRows.length>12) S.gooseRows.pop(); renderGoose();}
+
+/* frame arrives at breaker IED subscriber */
+function receiveFrame(f,opts){
+  opts=opts||{};
+  S.rateWin.push(S.t);
+  // signature rules
+  let rule=null;
+  if(f.st < S.st || (f.st===S.st && f.sq < S.sq && f.age>2) || f.age>2) rule='replay rule (stale or regressed stNum/sqNum)';
+  if(f.st - S.st > 100) rule='high-stNum rule';
+  if(rule){ S.det.sig.until=S.t+1.0; }
+  if(!opts.silent) logFrame(f, opts.note || (rule? 'Signature: '+rule : ''), !!opts.malicious);
+  // subscriber acceptance (naive IED accepts trips that change state)
+  if(f.trip===1 && S.brk){
+    const explained = S.ocUntil >= S.t - 0.5;
+    if($('#mitigate').checked && !explained){
+      narrate('Twin cannot explain this trip (no overcurrent in SV data). Trip held for operator verification.');
+    } else {
+      S.brk=false; S.reopenAt=S.t+6;
+      if(!explained) S.tripNoOC=S.t;
+      narrate(explained? 'Breaker opened by a legitimate protection trip.' : 'Breaker IED accepted the trip. Feeder 2 de-energised without any fault.');
+    }
+  }
+  if(f.trip===0 && !S.brk && opts.reclose){ S.brk=true; }
+  if(f.st>=S.st && f.age<=2){ S.st=f.st; S.sq=f.sq; }
+}
+
+function publishEvent(trip,note){ // legitimate IED publishes a new event
+  const f={st:S.st+1,sq:0,trip:trip,age:0};
+  receiveFrame(f,{note:note,reclose:trip===0});
+  S.lastHb=S.t; S.curTrip=trip;
+}
+
+function launch(type){
+  if(S.atk) return;
+  const a={type,start:+S.t.toFixed(2),end:S.t+DUR[type],first:{sig:null,res:null,uns:null},isAttack:type!=='fault'};
+  S.atk=a; S.atkList.unshift(a);
+  if(type==='fault'){ S.faultUntil=S.t+0.25; narrate('Real short-circuit fault on feeder 2: SV current jumps above pickup.'); }
+  else narrate(NAMES[type]+' launched.');
+  if(type==='replay'){ S.capturedSt=Math.max(1,S.st-1); }
+  if(type==='masq'){
+    const f={st:S.st+1,sq:0,trip:1,age:0};
+    receiveFrame(f,{note:'Masquerade frame (passes rules)',malicious:true});
+  }
+  renderAtkLog(); setButtons();
+}
+
+function attackSignal(){ // sensor bias f_s
+  const a=S.atk; if(!a) return 0; const tt=S.t-a.start;
+  if(a.type==='fdi_step') return 8;
+  if(a.type==='fdi_ramp') return Math.min(10,0.6*tt);
+  if(a.type==='zeroday') return 2.6*Math.sin(2*Math.PI*0.7*tt);
+  return 0;
+}
+
+function step(){
+  S.t=+(S.t+DT).toFixed(4);
+  const a=S.atk;
+  // load steps
+  if(S.t>=S.nextLoad){ S.dTarget=-(Math.random()*4); S.nextLoad=S.t+5+Math.random()*7; }
+  S.d+= (S.dTarget-S.d)*0.08;
+  // feeder / fault
+  const faultNow = S.t < S.faultUntil;
+  if(faultNow){ S.iF=420+gauss()*10; S.ocUntil=S.t; }
+  else S.iF = S.brk ? 50+gauss()*1.5+(-S.d*3) : 0;
+  if(a && a.type==='fault' && !faultNow && S.brk && S.t>a.start+0.25 && !a.tripped){ a.tripped=true; publishEvent(1,'Legitimate protection trip'); }
+  const feederBoost = S.brk?0:3; // lost load raises voltage
+  // sensor attack
+  const fs = attackSignal();
+  S.vm = S.v + SIG*gauss() + fs;
+  // controller
+  const useTwin = $('#mitigate').checked && S.det.res.on;
+  const vUsed = useTwin ? S.vh : S.vm;
+  S.u += KI*(VREF - vUsed)*DT;
+  S.v += DT*((S.u + S.d + feederBoost - S.v)/TAU);
+  // twin
+  S.brkExpected = !(S.ocUntil >= S.t-6 && S.ocUntil>0 && !S.brk) ? true : false;
+  const twinBoost = S.brk?0:3;
+  S.vh += DT*((S.u + S.d*0.95 + twinBoost - S.vh)/TAUM);
+  if(!S.det.res.on) S.vh += DT*KC*(S.vm - S.vh);
+  const r = S.vm - S.vh;
+  S.rf = (1-ALPHA)*S.rf + ALPHA*r;
+  const unexplainedOpen = !S.brk && (S.tripNoOC>0 && S.t-S.tripNoOC<6.5);
+  S.det.res.on = Math.abs(S.rf)>TH_RES || unexplainedOpen;
+  // GOOSE heartbeat (legitimate publisher)
+  let hbGap = S.hbInterval;
+  if(a && a.type==='zeroday') hbGap = 1.0 + 0.35*Math.sin(S.t*3.1);
+  if(S.t - S.lastHb >= hbGap){
+    S.lastHbGap = S.t - S.lastHb; S.lastHb=S.t;
+    receiveFrame({st:S.st,sq:S.sq+1,trip:S.brk?0:1,age:0},{silent: Math.random()<0.6});
+  }
+  // attack traffic
+  if(a && a.type==='replay' && S.t-S.lastReplayInject>=2 && S.t<a.end){
+    S.lastReplayInject=S.t;
+    receiveFrame({st:S.capturedSt,sq:3,trip:1,age:40},{note:'Replayed trip frame (40 s old)',malicious:true});
+  }
+  if(a && a.type==='flood' && S.t<a.end){
+    for(let k=0;k<120;k++) S.rateWin.push(S.t);
+    if(Math.abs((S.t-a.start)%1)<DT) logFrame({st:S.st,sq:S.sq+500,trip:0,age:0},'×2400 frames/s flood',true);
+  }
+  // rate window (1 s)
+  while(S.rateWin.length && S.rateWin[0] < S.t-1) S.rateWin.shift();
+  const rate=S.rateWin.length;
+  if(rate>500) S.det.sig.until=S.t+1.0;
+  S.det.sig.on = S.t < S.det.sig.until;
+  // reclose
+  if(!S.brk && S.reopenAt && S.t>=S.reopenAt){ S.reopenAt=null; publishEvent(0,'Operator reclose'); narrate('Feeder 2 restored by operator reclose.'); }
+  // unsupervised features
+  S.vmWin.push(S.vm); if(S.vmWin.length>WIN) S.vmWin.shift();
+  const n=S.vmWin.length, mean=S.vmWin.reduce((p,c)=>p+c,0)/n;
+  const sd=Math.sqrt(S.vmWin.reduce((p,c)=>p+(c-mean)*(c-mean),0)/n);
+  let num=0,den=0; for(let i=0;i<n;i++){const x=i-(n-1)/2; num+=x*(S.vmWin[i]-mean); den+=x*x;}
+  const slope=Math.abs(den?num/den/DT:0);
+  const tno = (S.t-S.tripNoOC<3)?1:0;
+  const z=[sd, slope, Math.log10(Math.max(1,rate)), tno, Math.abs(S.lastHbGap-1.0)];
+  const F=S.feat;
+  if(S.t<=LEARN){ F.n++; for(let i=0;i<5;i++){F.sum[i]+=z[i];F.sq[i]+=z[i]*z[i];} S.score=0; S.det.uns.on=false; }
+  else{
+    if(!F.mu){ const floors=[0.15,0.6,0.15,0.12,0.08]; F.mu=F.sum.map(s=>s/F.n); F.sd=F.sq.map((q,i)=>Math.max(floors[i],Math.sqrt(Math.max(0,q/F.n-F.mu[i]*F.mu[i])))); S.learned=true; narrate('Normal profile learned from 20 s of normal data. Attacks unlocked.'); setButtons(); }
+    let s2=0; for(let i=0;i<5;i++){ const q=Math.max(0,(z[i]-F.mu[i])/F.sd[i]-2.0); s2+=q*q; }
+    S.score=Math.sqrt(s2);
+    const diagnosedFault = S.ocUntil>0 && S.t-S.ocUntil<1.5;
+    S.det.uns.on = S.score>TH_UNS && !diagnosedFault;
+    if(S.score>TH_UNS && diagnosedFault && !S.faultNoted){ S.faultNoted=true; narrate('Unsupervised score is high, but SV overcurrent and the trip agree: diagnosed as a physical fault, not an attack (cf. diagnosis step in [2]).'); }
+    if(!diagnosedFault) S.faultNoted=false;
+  }
+  // ground truth and metrics
+  const atkActive = !!(a && a.isAttack && S.t<=a.end);
+  if(S.t>LEARN){
+    ['sig','res','uns'].forEach(k=>{
+      const on=S.det[k].on, c=S.cnt[k];
+      if(on&&atkActive)c.tp++; else if(on&&!atkActive)c.fp++; else if(!on&&atkActive)c.fn++; else c.tn++;
+      if(a && a.isAttack && on && a.first[k]===null && S.t<=a.end+0.5) a.first[k]=+(S.t-a.start).toFixed(2);
+    });
+  }
+  if(a && S.t>a.end){ narrate((a.isAttack?NAMES[a.type]+' window ended.':'Fault cleared.')); S.atk=null; setButtons(); }
+  S.hist.push({t:S.t,v:S.v,vm:S.vm,vh:S.vh,r:Math.abs(S.rf),s:S.score,atk:atkActive,flt:!!(a&&!a.isAttack)});
+  if(S.hist.length>VIEW/DT+5) S.hist.shift();
+}
+
+/* ---------------- rendering ---------------- */
+function fmt(x,d){return (x===null||x===undefined||isNaN(x))?'–':x.toFixed(d);}
+function renderDetectors(){
+  [['sig','#det-sig'],['res','#det-res'],['uns','#det-uns']].forEach(([k,sel])=>{
+    const el=$(sel), c=S.cnt[k], on=S.det[k].on;
+    el.classList.toggle('on',on);
+    el.querySelector('.state').textContent = on? 'Alarm' : (S.t<=LEARN && k==='uns' ? 'Learning normal' : 'Normal');
+    const tpr=(c.tp+c.fn)?c.tp/(c.tp+c.fn):null, fpr=(c.fp+c.tn)?c.fp/(c.fp+c.tn):null;
+    const prec=(c.tp+c.fp)?c.tp/(c.tp+c.fp):null; const f1=(prec!==null&&tpr!==null&&(prec+tpr)>0)?2*prec*tpr/(prec+tpr):null;
+    const done=S.atkList.filter(a=>a.isAttack && (S.atk!==a)); const miss=done.filter(a=>a.first[k]===null).length;
+    el.querySelector('[data-k=tpr]').textContent=fmt(tpr,3);
+    el.querySelector('[data-k=fpr]').textContent=fmt(fpr,4);
+    el.querySelector('[data-k=f1]').textContent=fmt(f1,3);
+    el.querySelector('[data-k=miss]').textContent=done.length? (miss+' of '+done.length) : '–';
+  });
+}
+function renderAtkLog(){
+  const tb=$('#atkLog');
+  if(!S.atkList.length){tb.innerHTML='<tr><td colspan="5">No attacks yet.</td></tr>';return;}
+  tb.innerHTML=S.atkList.slice(0,10).map(a=>{
+    const cell=k=> a.isAttack ? (a.first[k]===null ? (S.atk===a?'…':'–') : a.first[k].toFixed(2)+' s') : 'n/a';
+    return '<tr'+(a.isAttack?'':' style="color:var(--muted)"')+'><td>'+a.start.toFixed(1)+' s</td><td>'+NAMES[a.type]+'</td><td>'+cell('sig')+'</td><td>'+cell('res')+'</td><td>'+cell('uns')+'</td></tr>';
+  }).join('');
+}
+function renderGoose(){
+  $('#gooseLog').innerHTML=S.gooseRows.map(g=>'<tr class="'+(g.bad?'bad':'')+'"><td>'+g.t.toFixed(2)+'</td><td class="m">'+g.st+'</td><td class="m">'+g.sq+'</td><td>'+(g.trip?'open':'close')+'</td><td>'+(g.age?g.age+' s':'0 s')+'</td><td>'+g.note+'</td></tr>').join('');
+}
+function renderEvents(){
+  $('#events').innerHTML=S.events.map(e=>'<li><time>'+e.t.toFixed(2)+' s</time>'+e.msg+'</li>').join('');
+}
+function renderStatus(){
+  const a=S.atk; let s;
+  if(S.t<=LEARN) s='<b>Learning</b> normal behaviour ('+Math.max(0,LEARN-S.t).toFixed(0)+' s left).';
+  else if(a) s='<b style="color:var(--alarm)">'+NAMES[a.type]+'</b> in progress, '+Math.max(0,a.end-S.t).toFixed(1)+' s left. Breaker '+(S.brk?'closed':'open')+'.';
+  else s='<b style="color:var(--ok)">Normal operation.</b> Breaker '+(S.brk?'closed':'open')+'. Pick an attack.';
+  $('#statusLine').innerHTML=s;
+  $('#learnBar').style.width=Math.min(100,100*S.t/LEARN)+'%';
+  $('#learnBox').style.display = S.t>LEARN? 'none':'block';
+  $('#vRead').textContent='true '+S.v.toFixed(1)+' V, measured '+S.vm.toFixed(1)+' V, twin '+S.vh.toFixed(1)+' V';
+  $('#rRead').textContent='|r| = '+Math.abs(S.rf).toFixed(2)+' V';
+  $('#sRead').textContent= S.t<=LEARN? 'learning' : 's = '+S.score.toFixed(2);
+}
+function setButtons(){
+  $$('#attackBtns button').forEach(b=>{ b.disabled = !S.learned || !!S.atk; });
+}
+
+/* charts */
+const charts=[$('#c1'),$('#c2'),$('#c3')];
+function resizeCharts(){
+  const dpr=window.devicePixelRatio||1;
+  charts.forEach(c=>{ const w=c.clientWidth||600, h=c.clientHeight||150; c.width=Math.round(w*dpr); c.height=Math.round(h*dpr); c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); });
+}
+window.addEventListener('resize',resizeCharts);
+function drawChart(c,series,yMin,yMax,thr){
+  const g=c.getContext('2d'), W=c.clientWidth, H=c.clientHeight, L=40, R=8, T=6, B=18;
+  g.clearRect(0,0,W,H);
+  const h=S.hist; if(h.length<2) return;
+  const t1=h[h.length-1].t, t0=t1-VIEW;
+  const X=t=>L+(t-t0)/VIEW*(W-L-R), Y=v=>T+(1-(v-yMin)/(yMax-yMin))*(H-T-B);
+  const ink=cssv('--ink'), muted=cssv('--muted'), rule=cssv('--rule'), alarm=cssv('--alarm'), amber=cssv('--amber');
+  // attack shading
+  let start=null;
+  for(let i=0;i<h.length;i++){ const on=h[i].atk||h[i].flt; if(on&&start===null) start=i; if((!on||i===h.length-1)&&start!==null){ g.fillStyle=hexToRgba(h[start].flt?amber:alarm,0.12); g.fillRect(X(h[start].t),T,X(h[i].t)-X(h[start].t),H-T-B); start=null; } }
+  g.strokeStyle=rule; g.lineWidth=1; g.fillStyle=muted; g.font='11px '+cssv('--font-ui');
+  for(let k=0;k<=4;k++){ const v=yMin+k*(yMax-yMin)/4, y=Y(v); g.beginPath(); g.moveTo(L,y); g.lineTo(W-R,y); g.stroke(); g.fillText(v.toFixed(yMax-yMin<10?1:0),2,y+4); }
+  for(let s=Math.ceil(t0/5)*5;s<=t1;s+=5){ g.fillText(s.toFixed(0)+' s',X(s)-8,H-4); }
+  if(thr!==undefined){ g.setLineDash([6,4]); g.strokeStyle=alarm; g.lineWidth=1.5; g.beginPath(); g.moveTo(L,Y(thr)); g.lineTo(W-R,Y(thr)); g.stroke(); g.setLineDash([]); }
+  series.forEach(se=>{
+    g.strokeStyle=se.color; g.lineWidth=se.w||1.6; g.setLineDash(se.dash||[]); g.beginPath();
+    h.forEach((p,i)=>{ const v=Math.max(yMin,Math.min(yMax,se.f(p))); const x=X(p.t), y=Y(v); i?g.lineTo(x,y):g.moveTo(x,y); });
+    g.stroke(); g.setLineDash([]);
+  });
+}
+function drawCharts(){
+  const vs=S.hist.map(p=>[p.v,p.vm,p.vh]).flat();
+  let lo=Math.min(...vs,195), hi=Math.max(...vs,205); lo=Math.floor(lo-1); hi=Math.ceil(hi+1);
+  drawChart(charts[0],[{f:p=>p.vm,color:cssv('--muted'),w:1},{f:p=>p.v,color:cssv('--copper'),w:2},{f:p=>p.vh,color:cssv('--twin'),w:2,dash:[5,3]}],lo,hi);
+  const rmax=Math.max(4,...S.hist.map(p=>p.r))*1.05;
+  drawChart(charts[1],[{f:p=>p.r,color:cssv('--twin'),w:2}],0,rmax,TH_RES);
+  const smax=Math.max(10,...S.hist.map(p=>p.s))*1.05;
+  drawChart(charts[2],[{f:p=>p.s,color:cssv('--ink'),w:1.8}],0,Math.min(smax,60),TH_UNS);
+}
+
+/* ---------------- 3D twin scene ---------------- */
+let three=null;
+function init3D(){
+  const box=$('#scene');
+  if(typeof THREE==='undefined'){ const d=document.createElement('div'); d.className='fallback'; d.textContent='3D view could not load. The detectors and charts below still work.'; box.appendChild(d); return; }
+  const W=box.clientWidth, H=box.clientHeight;
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); renderer.setSize(W,H); box.insertBefore(renderer.domElement,box.firstChild);
+  const scene=new THREE.Scene();
+  const cam=new THREE.PerspectiveCamera(38,W/H,0.1,100);
+  scene.add(new THREE.AmbientLight(0xffffff,0.75)); const dl=new THREE.DirectionalLight(0xffffff,0.6); dl.position.set(5,10,7); scene.add(dl);
+  const root=new THREE.Group(); scene.add(root);
+  const col=n=>new THREE.Color(cssv(n)||'#888');
+  const copperMat=new THREE.MeshLambertMaterial({color:col('--copper')});
+  const plateMat=new THREE.MeshLambertMaterial({color:col('--rule'),transparent:true,opacity:0.6});
+  const twinLine=new THREE.LineBasicMaterial({color:col('--twin')});
+  const phys=[]; // {mesh, twin, key}
+  function addComp(geo,pos,key,mat){
+    const m=new THREE.Mesh(geo,(mat||copperMat).clone()); m.position.set(pos[0],pos[1],pos[2]); root.add(m);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),twinLine.clone()); e.position.set(pos[0],pos[1]+3.2,pos[2]); root.add(e);
+    const pts=[new THREE.Vector3(pos[0],pos[1]+0.3,pos[2]),new THREE.Vector3(pos[0],pos[1]+2.9,pos[2])];
+    const lg=new THREE.BufferGeometry().setFromPoints(pts); const ln=new THREE.Line(lg,new THREE.LineDashedMaterial({color:col('--twin'),dashSize:0.15,gapSize:0.12,transparent:true,opacity:0.55})); ln.computeLineDistances(); root.add(ln);
+    const pk=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:col('--twin')})); root.add(pk);
+    const o={mesh:m,twin:e,key,base:pos.slice(),pk,phase:Math.random()}; phys.push(o); return o;
+  }
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(9.5,0.05,5.4),plateMat); plate.position.y=-0.05; root.add(plate);
+  const tplate=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(9.5,0.02,5.4)),new THREE.LineBasicMaterial({color:col('--twin'),transparent:true,opacity:0.4})); tplate.position.y=3.15; root.add(tplate);
+  const bus=addComp(new THREE.BoxGeometry(8,0.16,0.3),[0,0.7,0],'bus');
+  const srcs=[-3,0,3].map((x,i)=>addComp(new THREE.BoxGeometry(0.9,0.9,0.9),[x,0.45,-1.8],'src'+i));
+  const loads=[-3,0,3].map((x,i)=>addComp(new THREE.CylinderGeometry(0.4,0.4,0.8,24),[x,0.4,1.9],'load'+i));
+  const brk=addComp(new THREE.BoxGeometry(0.35,0.35,0.35),[0,0.7,0.95],'brk');
+  function wire(a,b,y){ const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0],y,a[1]),new THREE.Vector3(b[0],y,b[1])]); root.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:col('--copper')}))); const g2=g.clone(); const l2=new THREE.Line(g2,new THREE.LineBasicMaterial({color:col('--twin')})); l2.position.y=3.2; root.add(l2); }
+  [-3,0,3].forEach(x=>{ wire([x,-1.35],[x,0],0.7); wire([x,0],[x,1.5],0.7); });
+  three={renderer,scene,cam,root,bus,brk,loads,phys,angle:0.6,drag:null,col};
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  three.auto=!reduce;
+  box.addEventListener('pointerdown',e=>{three.drag={x:e.clientX,a:three.angle};three.auto=false;box.setPointerCapture(e.pointerId);});
+  box.addEventListener('pointermove',e=>{ if(three.drag){ three.angle=three.drag.a+(e.clientX-three.drag.x)*0.01; } });
+  box.addEventListener('pointerup',()=>{three.drag=null;});
+  window.addEventListener('resize',()=>{ const w=box.clientWidth,h=box.clientHeight; renderer.setSize(w,h); cam.aspect=w/h; cam.updateProjectionMatrix(); });
+}
+function render3D(now){
+  if(!three) return;
+  const T=three, a=S.atk, alarm=T.col('--alarm'), copper=T.col('--copper'), twin=T.col('--twin');
+  if(T.auto) T.angle+=0.0025;
+  const R=12.5; T.cam.position.set(Math.sin(T.angle)*R,7.2,Math.cos(T.angle)*R); T.cam.lookAt(0,1.6,0);
+  const pulse=0.5+0.5*Math.sin(now/140);
+  const sensorAtk = a && ['fdi_step','fdi_ramp','zeroday'].includes(a.type);
+  const gooseAtk = a && ['replay','masq','flood'].includes(a.type);
+  T.phys.forEach(o=>{
+    let c=copper.clone();
+    if(o.key==='bus' && sensorAtk) c.lerp(alarm,pulse);
+    if(o.key==='brk' && (gooseAtk || !S.brk)) c.lerp(alarm, gooseAtk?pulse:0.8);
+    if(o.key==='load1' && !S.brk) c.lerp(new THREE.Color('#7a7a7a'),0.75);
+    if(a && a.type==='fault' && o.key==='load1') c.lerp(T.col('--amber'),pulse);
+    o.mesh.material.color.copy(c);
+    if(o.key==='brk') o.mesh.rotation.z = S.brk?0:Math.PI/4;
+    // packets travelling up the data link
+    const k=((now/1600)+o.phase)%1; o.pk.position.set(o.base[0],o.base[1]+0.3+k*2.6,o.base[2]);
+    const bad = (sensorAtk && o.key==='bus') || (gooseAtk && o.key==='brk') || (a && a.type==='flood');
+    o.pk.material.color.copy(bad?alarm:twin);
+    o.twin.material.color.copy((S.det.res.on && (o.key==='bus'||o.key==='brk'))? alarm : twin);
+  });
+  T.renderer.render(T.scene,T.cam);
+}
+
+/* ---------------- main loop ---------------- */
+let acc=0,last=performance.now();
+function frame(now){
+  const dt=Math.min(0.25,(now-last)/1000); last=now;
+  if(!paused){ acc+=dt*speed; let n=0; while(acc>=DT && n<200){ step(); acc-=DT; n++; } }
+  renderStatus(); renderDetectors(); if(Math.round(now/250)%2===0) renderAtkLog();
+  if(!$('#view-live').hidden) drawCharts();
+  render3D(now);
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- controls ---------------- */
+$$('#attackBtns button').forEach(b=>b.addEventListener('click',()=>launch(b.dataset.atk)));
+$('#speedBtn').addEventListener('click',()=>{ speed = speed===1?2:speed===2?4:1; $('#speedBtn').textContent='Speed '+speed+'×'; });
+$('#pauseBtn').addEventListener('click',()=>{ paused=!paused; $('#pauseBtn').textContent=paused?'Resume':'Pause'; });
+$('#resetBtn').addEventListener('click',()=>{ S=newState(); renderEvents(); renderGoose(); renderAtkLog(); setButtons(); narrate('Simulation reset.'); });
+$('#skipLearn').addEventListener('click',()=>{ while(S.t<=LEARN+DT) step(); });
+
+/* ---------------- fuzzing toy model ---------------- */
+let fuzzData=null, fuzzProgress=0;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function simulateFuzz(){
+  const states=[30,60,120,40], gatedStart=50; // state 2 branches >= 50 are gated
+  const bugs=[[1,52],[2,61],[2,88],[2,104],[2,117],[3,33]];
+  function run(kind,seed){
+    const rnd=mulberry(seed), cov=states.map(n=>new Array(n).fill(false)); let total=0, cond=false; const series=[0], found=[];
+    const itersPerHour = kind==='rand'?110:260;
+    for(let h=1;h<=24;h++){
+      for(let it=0;it<itersPerHour;it++){
+        let k;
+        if(kind==='rand'){ k=0; while(k<3 && rnd()<0.3) k++; if(rnd()<0.55) continue; }
+        else { k=Math.floor(rnd()*4); }
+        const b=Math.floor(rnd()*states[k]);
+        if(k===2 && b>=gatedStart){
+          const ok = kind==='rand' ? rnd()<0.01 : cond;
+          if(!ok) continue;
+        }
+        if(!cov[k][b]){ cov[k][b]=true; total++;
+          if(kind==='state' && k===1 && cov[1].filter(Boolean).length>25) cond=true;
+          bugs.forEach(([bs,bb])=>{ if(bs===k&&bb===b) found.push(h-1+it/itersPerHour); });
+        }
+      }
+      series.push(total);
+    }
+    return {series,found,total};
+  }
+  return {rand:run('rand',7),state:run('state',11),max:250};
+}
+function drawFuzz(p){
+  const c=$('#fuzzCanvas'); if(!c || c.closest('[hidden]')) return;
+  const dpr=window.devicePixelRatio||1, W=c.clientWidth, H=c.clientHeight; c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  const L=46,R=12,T=12,B=28, X=h=>L+h/24*(W-L-R), Y=v=>T+(1-v/250)*(H-T-B);
+  g.clearRect(0,0,W,H); g.font='12px '+cssv('--font-ui'); g.fillStyle=cssv('--muted'); g.strokeStyle=cssv('--rule');
+  for(let v=0;v<=250;v+=50){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.fillText(v,8,Y(v)+4); }
+  for(let h=0;h<=24;h+=4) g.fillText(h+' h',X(h)-8,H-8);
+  g.save(); g.translate(12,H/2+40); g.restore();
+  if(!fuzzData) { g.fillText('Press “Run 24 simulated hours”.',L+10,T+20); return; }
+  const upto=p*24;
+  [['rand',cssv('--muted')],['state',cssv('--twin')]].forEach(([k,colr])=>{
+    const s=fuzzData[k].series; g.strokeStyle=colr; g.lineWidth=2.4; g.beginPath();
+    for(let h=0;h<=24;h++){ if(h>upto) break; const x=X(h),y=Y(s[h]); h?g.lineTo(x,y):g.moveTo(x,y); }
+    g.stroke();
+    g.fillStyle=cssv('--alarm');
+    fuzzData[k].found.forEach(t=>{ if(t<=upto){ const hi=Math.min(24,Math.ceil(t)); const y=Y(s[hi]); g.beginPath(); g.arc(X(t),y,4.5,0,Math.PI*2); g.fill(); } });
+  });
+  g.fillStyle=cssv('--twin'); g.fillText('State-aware, cross-state',X(14),Y(fuzzData.state.series[14])+20);
+  g.fillStyle=cssv('--muted'); g.fillText('Random byte mutation',X(14),Y(fuzzData.rand.series[14])+18);
+}
+$('#fuzzRun').addEventListener('click',()=>{
+  fuzzData=simulateFuzz(); fuzzProgress=0; const t0=performance.now(); const dur=window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:4500;
+  $('#fuzzStatus').textContent='Fuzzing…';
+  function anim(now){ fuzzProgress=Math.min(1,(now-t0)/dur); drawFuzz(fuzzProgress);
+    if(fuzzProgress<1) requestAnimationFrame(anim);
+    else { const rows=$('#fuzzTable').rows; const d=[fuzzData.rand,fuzzData.state];
+      d.forEach((r,i)=>{ rows[i].cells[1].textContent=r.total+' of 250'; rows[i].cells[2].textContent=r.found.length+' of 6'; });
+      $('#fuzzStatus').textContent='Done. Red dots mark planted bugs found.'; } }
+  requestAnimationFrame(anim);
+});
+(function charonBars(){
+  const d=[['AFL',234.2],['AFLNET',215.9],['Polar',194.4],['Boofuzz',52.58],['Peach',35.18]];
+  $('#charonBars').innerHTML=d.map(([n,v])=>'<div class="b"><span>vs '+n+'</span><span class="track"><span class="fill" style="display:block;width:'+(v/234.2*100)+'%"></span></span><b>+'+v+' %</b></div>').join('');
+})();
+
+/* ---------------- start ---------------- */
+S=newState();
+route(); resizeCharts(); setButtons();
+try{ init3D(); }catch(e){ console.error(e); }
+narrate('Simulation started. Learning normal behaviour for 20 s.');
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if(three){ /* colours re-read each frame */ } drawFuzz(fuzzProgress); });
+requestAnimationFrame(frame);
+window.__sim={get S(){return S;},launch,step};
+})();
+</script>
+</body>
+</html>
